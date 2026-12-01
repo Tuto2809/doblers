@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../store'
 import { supabase } from '../lib/supabase'
-import { Icon, Modal } from '../components/ui'
+import { Icon, Modal, OpcionesCategoria } from '../components/ui'
 import { fmt2, fmtInput, parseImporte } from '../lib/format'
 
 const r2 = n => Math.round(n * 100) / 100
@@ -38,7 +38,6 @@ export default function DividirMovimiento({ mov, onClose, onHecho }) {
   const quitar = i => setFilas(fs => fs.filter((_, j) => j !== i))
   const restoEn = i => cambiar(i, 'importe', fmtInput(r2((parseImporte(filas[i].importe) || 0) + falta)))
 
-  const catsTipo = categorias.filter(c => c.tipo === tipo && c.activa)
 
   async function guardar() {
     setErr(null)
@@ -92,7 +91,7 @@ export default function DividirMovimiento({ mov, onClose, onHecho }) {
             <label className="field dv-imp">Importe (€)<input className="input" inputMode="decimal" value={f.importe} onChange={e => cambiar(i, 'importe', e.target.value)} placeholder={falta > 0 ? fmtInput(falta) : '0,00'} autoFocus={i === 1 && !mov.division_id} /></label>
             <label className="field dv-cat">Categoría<select className="select" value={f.cat} onChange={e => cambiar(i, 'cat', e.target.value)}>
               <option value="">Sin categoría</option>
-              {catsTipo.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              <OpcionesCategoria categorias={categorias} primero={tipo} actual={f.cat} />
             </select></label>
             <label className="field dv-txt">Para / detalle<input className="input" value={f.texto} onChange={e => cambiar(i, 'texto', e.target.value)} placeholder="Ej.: Nina" /></label>
             <div className="row dv-acc" style={{ gap: 4 }}>

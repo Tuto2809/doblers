@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../store'
 import { supabase } from '../lib/supabase'
-import { Modal } from '../components/ui'
+import { Modal, OpcionesCategoria } from '../components/ui'
 import { leerArchivo } from '../lib/excel'
 import { fechaCorta, norm, parseFecha, parseImporte, signed2 } from '../lib/format'
 
@@ -240,8 +240,7 @@ export default function ImportarExtracto({ onClose }) {
                     <td style={{ maxWidth: 380 }}><span className="ellipsis" style={{ display: 'block' }}>{f.concepto}</span>{f.existente && <span className="xs muted ellipsis" style={{ display: 'block' }}>Ya apuntado: {f.existente.concepto || '(sin concepto)'} · {fechaCorta(f.existente.fecha)}{f.existente.categoria_id && cmap[f.existente.categoria_id] ? ' · ' + cmap[f.existente.categoria_id].nombre : ''}</span>}</td>
                     <td><select className="select" style={{ height: 34, fontSize: 13 }} value={cat(f)} onChange={e => setCatSel({ ...catSel, [f.i]: e.target.value })}>
                       <option value="">Sin categoría</option>
-                      {categorias.filter(c => c.activa && c.tipo === (f.importe < 0 ? 'gasto' : 'ingreso')).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-                      {cat(f) && cmap[cat(f)] && cmap[cat(f)].tipo !== (f.importe < 0 ? 'gasto' : 'ingreso') && <option value={cat(f)}>{cmap[cat(f)].nombre}</option>}
+                      <OpcionesCategoria categorias={categorias} primero={f.importe < 0 ? 'gasto' : 'ingreso'} actual={cat(f)} />
                     </select></td>
                     <td className={'num bold' + (f.importe > 0 ? ' ok' : '')}>{signed2(f.importe)}</td>
                   </tr>

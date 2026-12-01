@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../store'
 import { supabase } from '../lib/supabase'
-import { Modal, Seg } from '../components/ui'
+import { Modal, OpcionesCategoria, Seg } from '../components/ui'
 import { fmt2, fmtInput, hoyIso, parseImporte } from '../lib/format'
 import DividirMovimiento from './DividirMovimiento'
 
@@ -9,8 +9,8 @@ export default function MovimientoForm({ mov, cuentas, onClose }) {
   const { perfilId, categorias, cmap, movimientos, recargar, setToast } = useApp()
   const [dividir, setDividir] = useState(false)
   const partes = mov?.division_id ? movimientos.filter(m => m.division_id === mov.division_id) : []
-  const tipo0 = mov ? (cmap[mov.categoria_id]?.tipo || (mov.importe < 0 ? 'gasto' : 'ingreso')) : 'gasto'
-  const [tipo, setTipo] = useState(tipo0)
+  // Sentido del dinero: 'sale' (cargo, importe negativo) o 'entra' (abono, positivo). Es independiente de la categoría.
+  const [sentido, setSentido] = useState(mov ? (mov.importe < 0 ? 'sale' : 'entra') : 'sale')
   const [fecha, setFecha] = useState(mov?.fecha || hoyIso())
   const [concepto, setConcepto] = useState(mov?.concepto || '')
   const [importe, setImporte] = useState(mov ? fmtInput(Math.abs(mov.importe)) : '')
@@ -21,14 +21,14 @@ export default function MovimientoForm({ mov, cuentas, onClose }) {
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
 
-  const catsTipo = categorias.filter(c => c.tipo === tipo && (c.activa || c.id === cat))
+  const c = cat ? cmap[cat] : null
+  const cruzado = c && ((c.tipo === 'gasto' && sentido === 'entra') || (c.tipo === 'ingreso' && sentido === 'sale'))
 
   const guardar = async e => {
     e.preventDefault()
     const n = parseImporte(importe)
     if (isNaN(n) || n === 0) { setErr('Escribe un importe válido.'); return }
-    // Un abono en una categoría de gasto (o un cargo en una de ingreso) se escribe con signo menos
-    const valor = tipo === 'gasto' ? -n : n
+    const valor = sentido === 'sale' ? -Math.abs(n) : Math.abs(n)
     const fila = { perfil_id: perfilId, fecha, concepto: concepto.trim(), importe: Math.round(valor * 100) / 100, categoria_id: cat || null, cuenta: cuenta.trim(), etiquetas: tags.split(',').map(t => t.trim()).filter(Boolean), notas: notas.trim() || null }
     setBusy(true)
     const { error } = mov ? await supabase.from('pf_movimientos').update(fila).eq('id', mov.id) : await supabase.from('pf_movimientos').insert(fila)
@@ -61,7 +61,7 @@ export default function MovimientoForm({ mov, cuentas, onClose }) {
             <button type="button" className="btn sm" onClick={() => setDividir(true)}>Ver reparto</button>
           </div>
         )}
-        <Seg full label="Tipo" valor={tipo} onChange={t => { setTipo(t); if (cat && cmap[cat]?.tipo !== t) setCat('') }} opciones={[['gasto', 'Gasto'], ['ingreso', 'Ingreso']]} />
+        <Seg full label="Movimiento" valor={sentido} onChange={setSentido} opciones={[['sale', '− Sale dinero'], ['entra', '+ Entra dinero']]} />
         <div className="row" style={{ gap: 10 }}>
           <label className="field grow">Importe (€)<input className="input" inputMode="decimal" autoFocus={!mov} value={importe} onChange={e => setImporte(e.target.value)} placeholder="0,00" required /></label>
           <label className="field grow">Fecha<input className="input" type="date" value={fecha} onChange={e => setFecha(e.target.value)} required /></label>
@@ -69,14 +69,14 @@ export default function MovimientoForm({ mov, cuentas, onClose }) {
         <label className="field">Concepto<input className="input" value={concepto} onChange={e => setConcepto(e.target.value)} placeholder="Ej.: Mercadona" /></label>
         <label className="field">Categoría<select className="select" value={cat} onChange={e => setCat(e.target.value)}>
           <option value="">Sin categoría</option>
-          {catsTipo.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+          <OpcionesCategoria categorias={categorias} primero={sentido === 'sale' ? 'gasto' : 'ingreso'} actual={cat} />
         </select></label>
+        {cruzado && <span className="xs" style={{ marginTop: -6, padding: '8px 10px', borderRadius: 10, background: 'var(--accent-soft)' }}>{c.tipo === 'gasto' ? `Es un abono en una categoría de gasto: resta lo gastado en «${c.nombre}» (p. ej. los Bizum que te devuelven de una cena).` : `Es un cargo en una categoría de ingreso: resta lo ingresado en «${c.nombre}» (p. ej. una devolución de nómina).`}</span>}
         <div className="row" style={{ gap: 10 }}>
           <label className="field grow">Cuenta<input className="input" list="pf-cuentas" value={cuenta} onChange={e => setCuenta(e.target.value)} placeholder="Ej.: Cuenta principal" /><datalist id="pf-cuentas">{cuentas.map(c => <option key={c} value={c} />)}</datalist></label>
           <label className="field grow">Etiquetas<input className="input" value={tags} onChange={e => setTags(e.target.value)} placeholder="Separadas por comas" /></label>
         </div>
         <label className="field">Notas<textarea className="input" rows={2} value={notas} onChange={e => setNotas(e.target.value)} /></label>
-        <span className="xs muted">Para una devolución en una categoría de gasto, márcala como Ingreso y elige «Sin categoría», o como Gasto con importe negativo (−).</span>
         {err && <div className="error">{err}</div>}
         <div className="row between">
           {mov ? <div className="row" style={{ gap: 8 }}><button type="button" className="btn danger" onClick={borrar}>Borrar</button>{!mov.division_id && <button type="button" className="btn" onClick={() => setDividir(true)} title="Repartir este movimiento en varias partes">÷ Dividir</button>}</div> : <span />}

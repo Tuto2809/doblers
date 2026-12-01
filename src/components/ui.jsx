@@ -270,3 +270,11 @@ export function Toast() {
   const { toast } = useApp()
   return toast ? <div className="toast" role="status">{toast}</div> : null
 }
+
+// Todas las categorías en dos grupos; primero el grupo que encaja con el signo del movimiento.
+// Un abono puede ir a una categoría de gasto (resta gasto) y un cargo a una de ingreso (resta ingreso).
+export function OpcionesCategoria({ categorias, primero = 'gasto', actual }) {
+  const grupo = t => categorias.filter(c => c.tipo === t && (c.activa || c.id === actual)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+  const orden = primero === 'ingreso' ? ['ingreso', 'gasto'] : ['gasto', 'ingreso']
+  return orden.map(t => <optgroup key={t} label={t === 'gasto' ? 'Gastos' : 'Ingresos'}>{grupo(t).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</optgroup>)
+}
